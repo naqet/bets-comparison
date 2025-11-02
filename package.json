@@ -1,0 +1,20 @@
+{
+  "name": "comparison",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "pnpm -r run build",
+    "build:db": "pnpm --filter @comparion/database run build",
+    "dev:scraper": "pnpm --filter @comparison/scraper run start:dev",
+    "dev:web": "pnpm --filter @comparison/web run dev",
+    "db:start": "docker compose up -d",
+    "db:generate": "pnpm --filter @comparison/database run generate",
+    "db:migrate": "pnpm --filter @comparison/database run migrate",
+    "db:seed": "pnpm --filter @comparison/database run seed"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.15.1"
+}

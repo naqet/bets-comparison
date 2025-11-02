@@ -1,0 +1,21 @@
+@layer components {
+    .btn {
+        @apply rounded-md border border-tx bg-tx px-3 py-1.5 text-white hover:border-tx-muted hover:bg-tx-muted;
+
+        &.ghost {
+            @apply border-transparent bg-transparent text-tx hover:border-bg hover:bg-bg;
+        }
+
+        &.secondary {
+            @apply border-bg bg-bg text-tx hover:border-bg-light hover:bg-bg-light;
+        }
+
+        &.icon {
+            @apply p-1.5;
+        }
+
+        &.stroke {
+            @apply border-tx-muted hover:border-tx;
+        }
+    }
+}

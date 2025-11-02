@@ -1,0 +1,21 @@
+@layer base {
+    button {
+        @apply cursor-pointer;
+    }
+
+    .input,
+    input,
+    select,
+    textarea {
+        @apply rounded-md border border-tx-muted bg-bg px-3 py-1.5 text-base;
+    }
+
+    select {
+        /* Make sure height is the same for all inputs */
+        @apply py-[7.5px];
+    }
+
+    .lucide {
+        @apply size-[1em];
+    }
+}

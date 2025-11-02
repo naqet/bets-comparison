@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output
+dist/
+**/dist/
+
+# Lock files (keep pnpm-lock.yaml)
+package-lock.json
+yarn.lock
+
+# Environment
+.env
+.env.local
+**/.env
+**/.env.local
+
+# Drizzle
+**/drizzle/*.sql
+
+# OS
+.DS_Store
