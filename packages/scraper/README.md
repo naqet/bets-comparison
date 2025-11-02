@@ -1,0 +1,7 @@
+- [x] STS
+  - [x] Points
+  - [x] Assists
+  - [x] Rebounds
+  - [x] Steals
+  - [x] Blocks
+  - [x] Threes

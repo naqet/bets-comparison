@@ -5,9 +5,10 @@
   "main": "index.js",
   "scripts": {
     "build": "pnpm -r run build",
-    "build:db": "pnpm --filter @comparion/database run build",
-    "dev:scraper": "pnpm --filter @comparison/scraper run start:dev",
+    "build:db": "pnpm --filter @comparison/database run build",
+    "dev:scraper": "pnpm --filter @comparison/scraper run dev",
     "dev:web": "pnpm --filter @comparison/web run dev",
+    "dev": "pnpm --parallel -r run dev",
     "db:start": "docker compose up -d",
     "db:generate": "pnpm --filter @comparison/database run generate",
     "db:migrate": "pnpm --filter @comparison/database run migrate",
