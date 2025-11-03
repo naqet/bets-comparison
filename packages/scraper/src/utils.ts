@@ -1,4 +1,4 @@
-import { GameEntry, TPlatform } from './types';
+import { TPlatform } from "./types";
 
 export async function wait(time: number) {
   return new Promise((res) => {
@@ -9,15 +9,10 @@ export async function wait(time: number) {
 }
 
 export function getPlayerKey(platform: TPlatform, player: string) {
-  const date = new Date().toLocaleDateString('en-US');
+  const date = new Date().toLocaleDateString("en-US");
   return `data:${date}:${platform}:player:${player}`;
 }
 
-export function getGameKey(platform: TPlatform, game: GameEntry) {
-  const date = new Date().toLocaleDateString('en-US');
-  const teams = [game.teamOne.toLowerCase(), game.teamTwo.toLowerCase()]
-    .sort()
-    .join('-')
-    .toLowerCase();
-  return `data:${date}:${platform}:game:${teams}`;
+export function getGameKey(id: string, platform: TPlatform) {
+  return `match:${id}:${platform}`;
 }

@@ -1,25 +1,25 @@
-import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { ServeStaticModule } from '@nestjs/serve-static';
-import { join } from 'path';
-import { CacheModule } from '@nestjs/cache-manager';
-import { StsService } from './sts/sts.service';
-import KeyvRedis from '@keyv/redis';
+import { Module } from "@nestjs/common";
+import { AppService } from "./app.service";
+import { ServeStaticModule } from "@nestjs/serve-static";
+import { join } from "path";
+import { ValkeyModule } from "./valkey/valkey.module";
+import { DbModule } from "./db/db.module";
+import { SportsBlazeModule } from "./sports-blaze/sports-blaze.module";
+import { SportsBlazeService } from "./sports-blaze/sports-blaze.service";
+import { ConfigModule } from "@nestjs/config";
+import { StsModule } from "./sts/sts.module";
 
 @Module({
   imports: [
+    ConfigModule.forRoot(),
     ServeStaticModule.forRoot({
-      rootPath: join(__dirname, '..', 'static'),
+      rootPath: join(__dirname, "..", "static"),
     }),
-    CacheModule.registerAsync({
-      isGlobal: true,
-      useFactory: () => ({
-        stores: [new KeyvRedis('redis://localhost:6379')],
-      }),
-    }),
+    ValkeyModule,
+    DbModule,
+    SportsBlazeModule,
+    StsModule,
   ],
-  controllers: [AppController],
-  providers: [AppService, StsService],
+  providers: [AppService, SportsBlazeService],
 })
 export class AppModule {}

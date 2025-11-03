@@ -1,5 +1,5 @@
 @layer utilities {
-    .bg-gradient {
-        @apply bg-linear-(--gradient) hover:bg-linear-(--gradient-hover);
-    }
+  .bg-gradient {
+    @apply bg-linear-(--gradient) hover:bg-linear-(--gradient-hover);
+  }
 }

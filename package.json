@@ -10,6 +10,7 @@
     "dev:web": "pnpm --filter @comparison/web run dev",
     "dev": "pnpm --parallel -r run dev",
     "db:start": "docker compose up -d",
+    "db:stop": "docker compose down",
     "db:generate": "pnpm --filter @comparison/database run generate",
     "db:migrate": "pnpm --filter @comparison/database run migrate",
     "db:seed": "pnpm --filter @comparison/database run seed"

@@ -1,15 +1,18 @@
 @theme {
-    --color-bg-light: hsl(0, 0%, 100%);
-    --color-bg: hsl(0, 0%, 95%);
-    --color-bg-dark: hsl(0, 0%, 90%);
-    --color-tx: hsl(0, 0%, 5%);
-    --color-tx-muted: hsl(0, 0%, 30%);
-    /* Border */
-    --color-bo: hsl(0, 0%, 70%);
-    --color-highlight: hsl(0, 0%, 100%);
-    --gradient: 0deg, var(--color-bg), 95%, var(--color-bg-light);
-    --gradient-hover: 0deg, var(--color-bg), var(--color-bg-light);
-    --shadow-s: inset 0 1px 2px #ffffff30, 0 1px 2px #00000030, 0 2px 4px #00000015;
-    --shadow-m: inset 0 1px 2px #ffffff50, 0 2px 4px #00000030, 0 4px 8px #00000015;
-    --shadow-l: inset 0 1px 2px #ffffff70, 0 4px 6px #00000030, 0 6px 10px #00000015;
+  --color-bg-light: hsl(0, 0%, 100%);
+  --color-bg: hsl(0, 0%, 95%);
+  --color-bg-dark: hsl(0, 0%, 90%);
+  --color-tx: hsl(0, 0%, 5%);
+  --color-tx-muted: hsl(0, 0%, 30%);
+  /* Border */
+  --color-bo: hsl(0, 0%, 70%);
+  --color-highlight: hsl(0, 0%, 100%);
+  --gradient: 0deg, var(--color-bg), 95%, var(--color-bg-light);
+  --gradient-hover: 0deg, var(--color-bg), var(--color-bg-light);
+  --shadow-s:
+    inset 0 1px 2px #ffffff30, 0 1px 2px #00000030, 0 2px 4px #00000015;
+  --shadow-m:
+    inset 0 1px 2px #ffffff50, 0 2px 4px #00000030, 0 4px 8px #00000015;
+  --shadow-l:
+    inset 0 1px 2px #ffffff70, 0 4px 6px #00000030, 0 6px 10px #00000015;
 }

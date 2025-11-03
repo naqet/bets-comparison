@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { BanknoteArrowUp, Box, Coins, CreditCard, House, Icon, Wallet } from 'lucide-svelte';
+	import { Coins, House, Icon } from 'lucide-svelte';
 	import LogOutButton from '../base/log-out-button.svelte';
 	import { resolve } from '$app/paths';
 	import { type RouteId } from '$app/types';
@@ -15,6 +15,11 @@
 		{
 			name: 'Overview',
 			href: '/',
+			icon: House
+		},
+		{
+			name: 'Games',
+			href: '/(dashboard)/games',
 			icon: House
 		}
 	];

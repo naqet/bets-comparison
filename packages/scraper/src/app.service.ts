@@ -1,28 +1,41 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { Bet, TPlatform } from "./types";
-import { Platform } from "./types";
-import { getPlayerKey } from "./utils";
-import { CACHE_MANAGER } from "@nestjs/cache-manager";
-import { type Cache } from "cache-manager";
+import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { SportsBlazeService } from "./sports-blaze/sports-blaze.service";
+import { DB_CLIENT } from "./db/db.module";
+import { type DbClient, gamesTable, sql } from "@comparison/database";
 
 @Injectable()
-export class AppService {
-  constructor(@Inject(CACHE_MANAGER) private readonly db: Cache) {}
-  async processBets(bets: Bet[]) {
-    const data: (Bet & { odds: Record<TPlatform, string> })[] = [];
-    for (const bet of bets) {
-      const buks: TPlatform[] = [Platform.STS];
-      const playerOdds: Record<TPlatform, string> = { STS: "-" };
-      for (const buk of buks) {
-        const key = getPlayerKey(buk, bet.player);
-        const odds = await this.db.get<string>(key);
-        if (odds) {
-          playerOdds[buk] = odds;
-        }
-      }
-      data.push({ ...bet, odds: playerOdds });
+export class AppService implements OnModuleInit {
+  private readonly logger = new Logger(AppService.name);
+  constructor(
+    @Inject(DB_CLIENT) private readonly db: DbClient,
+    private readonly sbService: SportsBlazeService,
+  ) {}
+  async onModuleInit() {
+    this.logger.log("Checking if today's games are in DB...");
+    let games = await this.db
+      .select()
+      .from(gamesTable)
+      // Make sure you are checking proper date for US
+      .where(sql`${gamesTable.timestamp}::date = CURRENT_DATE`);
+
+    if (!games.length) {
+      this.logger.log("❌ No today's games in DB");
+      const todaysGames = await this.sbService.getTodaysGames();
+
+      games = await this.db
+        .insert(gamesTable)
+        .values(
+          todaysGames.map((game) => ({
+            // Handle timezones
+            timestamp: new Date(game.date),
+            homeTeam: game.teams.home.name,
+            awayTeam: game.teams.away.name,
+          })),
+        )
+        .returning();
+      this.logger.log("✅ Inserted today's games in the DB");
     }
 
-    return data;
+    this.logger.log("✅ Today's games are up to date");
   }
 }

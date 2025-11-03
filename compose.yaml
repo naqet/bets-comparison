@@ -11,6 +11,11 @@ services:
       POSTGRES_DB: local
     volumes:
       - pgdata:/var/lib/postgresql
+  valkey:
+    container_name: comparison-valkey
+    image: valkey/valkey:9.0.0-alpine3.22
+    ports:
+      - 6379:6379
   # sveltekit-app:
   #   build:
   #     context: .

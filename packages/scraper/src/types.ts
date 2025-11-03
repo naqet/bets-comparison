@@ -1,16 +1,16 @@
 export type GameEntry = {
-  teamOne: string;
-  teamTwo: string;
+  homeTeam: string;
+  awayTeam: string;
   link: string;
 };
 
 export type BetType =
-  | 'assists'
-  | 'points'
-  | 'rebounds'
-  | 'steals'
-  | 'threes'
-  | 'blocks';
+  | "assists"
+  | "points"
+  | "rebounds"
+  | "steals"
+  | "threes"
+  | "blocks";
 
 export type Bet = {
   player: string;
@@ -34,7 +34,7 @@ export type CardData = {
 };
 
 export const Platform = {
-  STS: 'STS',
+  STS: "STS",
 } as const;
 
 export type TPlatform = keyof typeof Platform;

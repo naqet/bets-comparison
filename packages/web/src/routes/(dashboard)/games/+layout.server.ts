@@ -1,7 +1,7 @@
 import { db } from "$lib/server/db";
-import type { PageServerLoad } from "./$types";
+import type { LayoutServerLoad } from "./$types";
 
-export const load: PageServerLoad = async () => {
+export const load: LayoutServerLoad = async () => {
   const games = await db.query.gamesTable.findMany({
     with: {
       links: true,

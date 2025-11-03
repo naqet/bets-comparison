@@ -1,7 +1,14 @@
-import { CACHE_MANAGER } from "@nestjs/cache-manager";
+import {
+  nbaTeamMap,
+  gameLinksTable,
+  type DbClient,
+  bettingSitesTable,
+  eq,
+} from "@comparison/database";
 import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
-import { type Cache } from "cache-manager";
+import { GlideClient, GlideString, TimeUnit } from "@valkey/valkey-glide";
 import { launch } from "puppeteer";
+import { DB_CLIENT } from "src/db/db.module";
 import {
   BetType,
   CardData,
@@ -10,67 +17,147 @@ import {
   Odds,
   Platform,
 } from "src/types";
-import { getGameKey, getPlayerKey } from "src/utils";
+import { getGameKey } from "src/utils";
+import { VALKEY_CLIENT } from "src/valkey/valkey.module";
+
+type GameWithLink = {
+  gameId: string;
+  url: string;
+  siteId: string;
+  homeTeam: string;
+  awayTeam: string;
+};
 
 @Injectable()
 export class StsService implements OnModuleInit {
   private readonly logger = new Logger(StsService.name);
 
-  constructor(@Inject(CACHE_MANAGER) private readonly db: Cache) {}
+  constructor(
+    @Inject(DB_CLIENT) private readonly db: DbClient,
+    @Inject(VALKEY_CLIENT) private readonly vk: GlideClient,
+  ) {}
 
   async onModuleInit() {
-    const storeIterator = this.db.stores.at(0)?.iterator;
+    const stsData = (
+      await this.db
+        .select()
+        .from(bettingSitesTable)
+        .where(eq(bettingSitesTable.name, Platform.STS))
+    ).at(0);
+    if (!stsData) {
+      throw new Error("STS data not in db");
+    }
 
-    let games: GameEntry[] = [];
-    let hasPlayers = false;
-    if (storeIterator) {
-      for await (const [rawKey, rawValue] of storeIterator("namespace")) {
-        const key = rawKey as string;
-        const value = rawValue as string;
+    const todaysGames = await this.db.query.gamesTable.findMany({
+      with: {
+        links: {
+          with: {
+            bettingSite: true,
+          },
+        },
+      },
+    });
 
-        const date = new Date().toLocaleDateString("en-US");
-        const prefix = `${date}:${Platform.STS}:game`;
-        if (key.includes(`${date}:${Platform.STS}:player`)) {
-          hasPlayers = true;
-        }
+    const missingGamesData: {
+      id: string;
+      homeTeam: string;
+      awayTeam: string;
+    }[] = [];
 
-        if (key.includes(prefix)) {
-          const rawTeams = key.split(":").at(-1)!;
-          const teams = rawTeams.split("-");
-          const teamOne = teams.at(0);
-          const teamTwo = teams.at(1);
+    let gamesWithLinks: GameWithLink[] = [];
 
-          if (!teamOne || !teamTwo) {
-            this.logger.warn(`Couldn't parse properly teams for key: ${key}`);
-            continue;
-          }
-          games.push({
-            teamOne,
-            teamTwo,
-            link: value,
-          });
-        }
+    for (const game of todaysGames) {
+      const gameLink = game.links.find(
+        (link) => link.bettingSite.name === Platform.STS,
+      );
+
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+      const homeTeam = nbaTeamMap[game.homeTeam.toLowerCase()];
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+      const awayTeam = nbaTeamMap[game.awayTeam.toLowerCase()];
+
+      if (!gameLink) {
+        missingGamesData.push({
+          id: game.id,
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          homeTeam,
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          awayTeam,
+        });
+      } else {
+        gamesWithLinks.push({
+          gameId: game.id,
+          url: gameLink.url,
+          siteId: gameLink.siteId,
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          homeTeam,
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          awayTeam,
+        });
       }
     }
 
-    if (!games.length) {
-      this.logger.log("Fetching todays games");
-      games = await this.getTodayGames();
+    if (missingGamesData.length) {
+      this.logger.log("Fetching links for today's games");
+      const gamesLinks = await this.getTodaysGamesLinks();
       this.logger.log("Processing games data");
-      await this.processGames(games);
-    }
-    if (!hasPlayers) {
-      const promises: Promise<void>[] = [];
 
-      for (const game of games) {
+      const values: (typeof gameLinksTable.$inferInsert)[] = [];
+
+      for (const game of missingGamesData) {
+        const gameLink = gamesLinks.find(
+          (gameLink) =>
+            gameLink.homeTeam === game.homeTeam &&
+            gameLink.awayTeam === game.awayTeam,
+        );
+
+        if (!gameLink) continue;
+
+        values.push({
+          siteId: stsData.id,
+          gameId: game.id,
+          url: gameLink.link,
+        });
+      }
+
+      this.logger.log("Inserting missing links for today's games");
+      const newGameLinks = await this.db
+        .insert(gameLinksTable)
+        .values(values)
+        .returning({
+          siteId: gameLinksTable.siteId,
+          gameId: gameLinksTable.gameId,
+          url: gameLinksTable.url,
+        });
+      gamesWithLinks = newGameLinks.map((game) => {
+        const gameData = missingGamesData.find(
+          (missing) => missing.id === game.gameId,
+        );
+        return {
+          ...game,
+          homeTeam: gameData?.homeTeam ?? "Invalid team",
+          awayTeam: gameData?.awayTeam ?? "Invalid team",
+        };
+      });
+
+      this.logger.log("✅ Links for today's games are set");
+    }
+
+    const promises: Promise<void>[] = [];
+    for (const game of gamesWithLinks) {
+      const data = await this.vk.hgetall(getGameKey(game.gameId, Platform.STS));
+      if (!data.length) {
         promises.push(this.processGame(game));
       }
+    }
 
+    // Check if we get
+    if (promises.length) {
       await Promise.all(promises);
     }
   }
 
-  private async getTodayGames() {
+  private async getTodaysGamesLinks() {
     const browser = await launch();
     const page = await browser.newPage();
     await page.setViewport({ width: 520, height: 5000 });
@@ -112,8 +199,8 @@ export class StsService implements OnModuleInit {
         const link = child.querySelector("a");
 
         entries.push({
-          teamOne: firstTeam?.textContent ?? "Invalid Data",
-          teamTwo: secondTeam?.textContent ?? "Invalid Data",
+          homeTeam: firstTeam?.textContent ?? "Invalid Data",
+          awayTeam: secondTeam?.textContent ?? "Invalid Data",
           link: link?.href ?? "Invalid URL",
         });
       }
@@ -121,25 +208,24 @@ export class StsService implements OnModuleInit {
     });
 
     await browser.close();
-    return games;
+    return games.map((game) => ({
+      link: game.link,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+      homeTeam: nbaTeamMap[game.homeTeam.toLowerCase()],
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
+      awayTeam: nbaTeamMap[game.awayTeam.toLowerCase()],
+    }));
   }
 
-  private async processGame(game: GameEntry) {
-    this.logger.log(`Getting bets for ${game.teamOne} vs ${game.teamTwo}`);
-    const data = await this.getGameData(game.link);
+  private async processGame(game: GameWithLink) {
+    this.logger.log(`Getting bets for ${game.homeTeam} vs ${game.awayTeam}`);
+    const data = await this.getGameData(game.url);
+    this.logger.log(`Processing data for ${game.homeTeam} vs ${game.awayTeam}`);
+    this.logger.log(`Processing data for ${game.gameId}`);
+    await this.processGameData(game.gameId, data);
     this.logger.log(
-      `Processing data for game ${game.teamOne} vs ${game.teamTwo}`,
+      `✅ Done processing data for ${game.homeTeam} vs ${game.awayTeam}`,
     );
-    await this.processGameData(data);
-    this.logger.log(
-      `✅ Done processing data for game ${game.teamOne} vs ${game.teamTwo}`,
-    );
-  }
-
-  private async processGames(games: GameEntry[]) {
-    for (const game of games) {
-      await this.db.set(getGameKey(Platform.STS, game), game.link);
-    }
   }
 
   private async getGameData(url: string) {
@@ -207,7 +293,7 @@ export class StsService implements OnModuleInit {
     return data;
   }
 
-  private async processGameData(data: CardData[]) {
+  private async processGameData(gameId: string, data: CardData[]) {
     const playerCategories = data.filter((entry) =>
       entry.title.includes("Zawodnik - "),
     );
@@ -235,12 +321,15 @@ export class StsService implements OnModuleInit {
         if (!playersData[playerName]) {
           playersData[playerName] = {};
         }
-        playersData[playerName][betType] = entry.odds;
-      }
-    }
 
-    for (const [player, data] of Object.entries(playersData)) {
-      await this.db.set(getPlayerKey(Platform.STS, player), data);
+        const hashData: Record<string, GlideString> = {};
+        for (const odd of entry.odds) {
+          hashData[`${playerName}:${betType}:${odd.threshold}`] = odd.value;
+        }
+        await this.vk.hsetex(getGameKey(gameId, Platform.STS), hashData, {
+          expiry: { type: TimeUnit.Seconds, count: 3000 },
+        });
+      }
     }
   }
 
