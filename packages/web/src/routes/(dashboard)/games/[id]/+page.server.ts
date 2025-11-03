@@ -2,7 +2,15 @@ import { getValkeyClient } from '$lib/server/valkey';
 import type { BetType } from '@comparison/database';
 import type { PageServerLoad } from './$types';
 
-type DisplayList = Record<string, Partial<Record<BetType, Record<string, string>>>>;
+// type DisplayList = Record<
+// 	string,
+// 	Partial<Record<BetType, Array<{ threshold: string; value: string }>>>
+// >;
+
+type DisplayList = Record<
+	string,
+	Partial<Record<BetType, Record<string, Array<{ bookmaker: string; value: string }>>>>
+>;
 
 export const load: PageServerLoad = async ({ params }) => {
 	const gameId = params.id;
@@ -26,7 +34,11 @@ export const load: PageServerLoad = async ({ params }) => {
 			result[player][betType] = {};
 		}
 
-		result[player][betType][threshold.slice(0, -1)] = String(entry.value);
+		if (!result[player][betType][threshold]) {
+			result[player][betType][threshold] = [];
+		}
+
+		result[player][betType][threshold].push({ bookmaker: 'STS', value: String(entry.value) });
 	}
 
 	return { data: result };

@@ -221,11 +221,21 @@ export class StsService implements OnModuleInit {
     this.logger.log(`Getting bets for ${game.homeTeam} vs ${game.awayTeam}`);
     const data = await this.getGameData(game.url);
     this.logger.log(`Processing data for ${game.homeTeam} vs ${game.awayTeam}`);
-    this.logger.log(`Processing data for ${game.gameId}`);
     await this.processGameData(game.gameId, data);
     this.logger.log(
       `✅ Done processing data for ${game.homeTeam} vs ${game.awayTeam}`,
     );
+  }
+
+  private parseThreshold(threshold: string): string {
+    const parts = threshold.split("+");
+
+    // This means it should be under, because no + inside
+    if (parts.length === 1) {
+      return `under ${threshold}`;
+    }
+
+    return `over ${Number(parts[0]) - 0.5}`;
   }
 
   private async getGameData(url: string) {
@@ -324,7 +334,8 @@ export class StsService implements OnModuleInit {
 
         const hashData: Record<string, GlideString> = {};
         for (const odd of entry.odds) {
-          hashData[`${playerName}:${betType}:${odd.threshold}`] = odd.value;
+          const threshold = this.parseThreshold(odd.threshold);
+          hashData[`${playerName}:${betType}:${threshold}`] = odd.value;
         }
         await this.vk.hsetex(getGameKey(gameId, Platform.STS), hashData, {
           expiry: { type: TimeUnit.Seconds, count: 3000 },
