@@ -4,29 +4,15 @@ import {
   type DbClient,
   bettingSitesTable,
   eq,
+  BetType,
 } from "@comparison/database";
 import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { GlideClient, GlideString, TimeUnit } from "@valkey/valkey-glide";
 import { launch } from "puppeteer";
 import { DB_CLIENT } from "src/db/db.module";
-import {
-  BetType,
-  CardData,
-  CategoryData,
-  GameEntry,
-  Odds,
-  Platform,
-} from "src/types";
+import { CardData, CategoryData, GameEntry, GameWithLink, Odds, Platform } from "src/types";
 import { getGameKey } from "src/utils";
 import { VALKEY_CLIENT } from "src/valkey/valkey.module";
-
-type GameWithLink = {
-  gameId: string;
-  url: string;
-  siteId: string;
-  homeTeam: string;
-  awayTeam: string;
-};
 
 @Injectable()
 export class StsService implements OnModuleInit {

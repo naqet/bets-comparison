@@ -67,6 +67,7 @@ export const betTypeEnum = pgEnum("bet_type", [
   "assists",
   "blocks",
   "threes",
+  "steals",
 ]);
 export type BetType = (typeof betTypeEnum.enumValues)[number];
 //

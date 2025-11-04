@@ -47,6 +47,7 @@
 							<ul class="grid grid-cols-10 border-b bg-bg-dark p-2 text-center font-bold">
 								<li>Threshold</li>
 								<li>STS</li>
+								<li>LVBet</li>
 							</ul>
 							<div class="grid rounded-b-md">
 								{#each Object.entries(odds).sort(sortOdds) as [threshold, bookmakersData] (threshold)}

@@ -8,6 +8,7 @@ import { SportsBlazeModule } from "./sports-blaze/sports-blaze.module";
 import { SportsBlazeService } from "./sports-blaze/sports-blaze.service";
 import { ConfigModule } from "@nestjs/config";
 import { StsModule } from "./sts/sts.module";
+import { LvbetModule } from "./lvbet/lvbet.module";
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { StsModule } from "./sts/sts.module";
     DbModule,
     SportsBlazeModule,
     StsModule,
+    LvbetModule,
   ],
   providers: [AppService, SportsBlazeService],
 })
