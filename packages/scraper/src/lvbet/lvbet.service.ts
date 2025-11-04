@@ -8,7 +8,7 @@ import {
 } from "@comparison/database";
 import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { GlideClient, GlideString, TimeUnit } from "@valkey/valkey-glide";
-import { launch } from "puppeteer";
+import { BrowserProvider } from "src/browser/browser.provider";
 import { DB_CLIENT } from "src/db/db.module";
 import { GameEntry, GameWithLink, Odds, Platform } from "src/types";
 import { getGameKey, wait } from "src/utils";
@@ -31,6 +31,7 @@ export class LvbetService implements OnModuleInit {
   constructor(
     @Inject(DB_CLIENT) private readonly db: DbClient,
     @Inject(VALKEY_CLIENT) private readonly vk: GlideClient,
+    private readonly browserProvider: BrowserProvider,
   ) {}
   async onModuleInit() {
     const lvData = (
@@ -144,7 +145,6 @@ export class LvbetService implements OnModuleInit {
       const data = await this.vk.hgetall(getGameKey(game.gameId, Platform.LV));
       if (!data.length) {
         promises.push(this.processGame(game));
-        break;
       }
     }
 
@@ -155,7 +155,7 @@ export class LvbetService implements OnModuleInit {
   }
 
   private async getTodaysGamesLinks() {
-    const browser = await launch({ headless: false });
+    const browser = await this.browserProvider.getBrowser();
     const page = await browser.newPage();
     await page.setViewport({ width: 520, height: 5000 });
     await page.goto(
@@ -206,7 +206,7 @@ export class LvbetService implements OnModuleInit {
       return entries;
     });
 
-    await browser.close();
+    await page.close();
     return games.map((game) => {
       const eventId = game.link.split("/").at(-2);
       let link = "Invalid URL";
@@ -235,7 +235,7 @@ export class LvbetService implements OnModuleInit {
   }
 
   private async getGamePlayersStats(url: string) {
-    const browser = await launch();
+    const browser = await this.browserProvider.getBrowser();
     const page = await browser.newPage();
     await page.setViewport({ width: 1200, height: 1000 });
     await page.goto(url);
@@ -294,6 +294,7 @@ export class LvbetService implements OnModuleInit {
       data.push({ title: catTitle, data: categoryData });
     }
 
+    await page.close();
     return data;
   }
 
@@ -326,7 +327,7 @@ export class LvbetService implements OnModuleInit {
           hashData[`${player}:${betType}:${threshold}`] = value;
         }
         await this.vk.hsetex(getGameKey(gameId, Platform.LV), hashData, {
-          expiry: { type: TimeUnit.Seconds, count: 3000 },
+          //expiry: { type: TimeUnit.Seconds, count: 3000 },
         });
       }
     }

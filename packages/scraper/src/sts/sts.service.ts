@@ -8,9 +8,16 @@ import {
 } from "@comparison/database";
 import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { GlideClient, GlideString, TimeUnit } from "@valkey/valkey-glide";
-import { launch } from "puppeteer";
+import { BrowserProvider } from "src/browser/browser.provider";
 import { DB_CLIENT } from "src/db/db.module";
-import { CardData, CategoryData, GameEntry, GameWithLink, Odds, Platform } from "src/types";
+import {
+  CardData,
+  CategoryData,
+  GameEntry,
+  GameWithLink,
+  Odds,
+  Platform,
+} from "src/types";
 import { getGameKey } from "src/utils";
 import { VALKEY_CLIENT } from "src/valkey/valkey.module";
 
@@ -21,6 +28,7 @@ export class StsService implements OnModuleInit {
   constructor(
     @Inject(DB_CLIENT) private readonly db: DbClient,
     @Inject(VALKEY_CLIENT) private readonly vk: GlideClient,
+    private readonly browserProvider: BrowserProvider,
   ) {}
 
   async onModuleInit() {
@@ -144,7 +152,7 @@ export class StsService implements OnModuleInit {
   }
 
   private async getTodaysGamesLinks() {
-    const browser = await launch();
+    const browser = await this.browserProvider.getBrowser();
     const page = await browser.newPage();
     await page.setViewport({ width: 520, height: 5000 });
     await page.goto(
@@ -193,7 +201,7 @@ export class StsService implements OnModuleInit {
       return entries;
     });
 
-    await browser.close();
+    await page.close();
     return games.map((game) => ({
       link: game.link,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
@@ -225,7 +233,7 @@ export class StsService implements OnModuleInit {
   }
 
   private async getGameData(url: string) {
-    const browser = await launch();
+    const browser = await this.browserProvider.getBrowser();
     const page = await browser.newPage();
     await page.setViewport({ width: 520, height: 1000 });
     await page.goto(url + "?bundle=betbuilder");
@@ -284,8 +292,7 @@ export class StsService implements OnModuleInit {
 
       return data;
     });
-
-    await browser.close();
+    await page.close();
     return data;
   }
 
@@ -324,7 +331,7 @@ export class StsService implements OnModuleInit {
           hashData[`${playerName}:${betType}:${threshold}`] = odd.value;
         }
         await this.vk.hsetex(getGameKey(gameId, Platform.STS), hashData, {
-          expiry: { type: TimeUnit.Seconds, count: 3000 },
+          //expiry: { type: TimeUnit.Seconds, count: 3000 },
         });
       }
     }
