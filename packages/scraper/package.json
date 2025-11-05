@@ -15,11 +15,14 @@
   "packageManager": "pnpm@10.15.1",
   "dependencies": {
     "@comparison/database": "workspace:*",
+    "@nestjs/bullmq": "^11.0.4",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.0.1",
     "@nestjs/platform-express": "^11.0.1",
+    "@nestjs/schedule": "^6.0.1",
     "@valkey/valkey-glide": "^2.1.2",
+    "bullmq": "^5.63.0",
     "puppeteer": "^24.27.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"

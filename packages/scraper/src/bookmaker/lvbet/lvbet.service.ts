@@ -1,160 +1,30 @@
-import {
-  bettingSitesTable,
-  BetType,
-  eq,
-  gameLinksTable,
-  nbaTeamMap,
-  type DbClient,
-} from "@comparison/database";
-import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { BetType, nbaTeamMap, type DbClient } from "@comparison/database";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { GlideClient, GlideString, TimeUnit } from "@valkey/valkey-glide";
-import { BrowserProvider } from "src/browser/browser.provider";
-import { DB_CLIENT } from "src/db/db.module";
-import { GameEntry, GameWithLink, Odds, Platform } from "src/types";
+import { BrowserProvider } from "src/infra/browser/browser.provider";
+import { DB_CLIENT } from "src/infra/db/db.module";
+import { CardData, CategoryData, GameEntry, Odds, Platform } from "src/types";
 import { getGameKey, wait } from "src/utils";
-import { VALKEY_CLIENT } from "src/valkey/valkey.module";
-
-type CategoryData = {
-  playerName: string;
-  odds: Record<string, string>;
-};
-
-type CardData = {
-  title: string;
-  data: CategoryData[];
-};
+import { VALKEY_CLIENT } from "src/infra/valkey/valkey.module";
+import { Bookmaker } from "../bookmaker.interface";
+import { JOBS, QUEUE, type TypedQueue } from "src/infra/queue/queue.consts";
+import { InjectQueue } from "@nestjs/bullmq";
 
 @Injectable()
-export class LvbetService implements OnModuleInit {
-  private readonly logger = new Logger(LvbetService.name);
+export class LvbetService extends Bookmaker {
+  protected readonly bookmaker = Platform.LV;
+  protected readonly logger = new Logger(LvbetService.name);
 
   constructor(
-    @Inject(DB_CLIENT) private readonly db: DbClient,
-    @Inject(VALKEY_CLIENT) private readonly vk: GlideClient,
+    @Inject(DB_CLIENT) protected readonly db: DbClient,
+    @Inject(VALKEY_CLIENT) protected readonly vk: GlideClient,
+    @InjectQueue(QUEUE) protected readonly queue: TypedQueue,
     private readonly browserProvider: BrowserProvider,
-  ) {}
-  async onModuleInit() {
-    const lvData = (
-      await this.db
-        .select()
-        .from(bettingSitesTable)
-        .where(eq(bettingSitesTable.name, Platform.LV))
-    ).at(0);
-
-    if (!lvData) {
-      throw new Error("LVBET data not in db");
-    }
-
-    const todaysGames = await this.db.query.gamesTable.findMany({
-      with: {
-        links: {
-          with: {
-            bettingSite: true,
-          },
-        },
-      },
-    });
-
-    const missingGamesData: {
-      id: string;
-      homeTeam: string;
-      awayTeam: string;
-    }[] = [];
-
-    let gamesWithLinks: GameWithLink[] = [];
-
-    for (const game of todaysGames) {
-      const gameLink = game.links.find(
-        (link) => link.bettingSite.name === Platform.LV,
-      );
-
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
-      const homeTeam = nbaTeamMap[game.homeTeam.toLowerCase()];
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
-      const awayTeam = nbaTeamMap[game.awayTeam.toLowerCase()];
-
-      if (!gameLink) {
-        missingGamesData.push({
-          id: game.id,
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          homeTeam,
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          awayTeam,
-        });
-      } else {
-        gamesWithLinks.push({
-          gameId: game.id,
-          url: gameLink.url,
-          siteId: gameLink.siteId,
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          homeTeam,
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          awayTeam,
-        });
-      }
-    }
-
-    if (missingGamesData.length) {
-      this.logger.log("Fetching links for today's games");
-      const gamesLinks = await this.getTodaysGamesLinks();
-      this.logger.log("Processing games data");
-
-      const values: (typeof gameLinksTable.$inferInsert)[] = [];
-
-      for (const game of missingGamesData) {
-        const gameLink = gamesLinks.find(
-          (gameLink) =>
-            gameLink.homeTeam === game.homeTeam &&
-            gameLink.awayTeam === game.awayTeam,
-        );
-
-        if (!gameLink) continue;
-
-        values.push({
-          siteId: lvData.id,
-          gameId: game.id,
-          url: gameLink.link,
-        });
-      }
-
-      this.logger.log("Inserting missing links for today's games");
-      const newGameLinks = await this.db
-        .insert(gameLinksTable)
-        .values(values)
-        .returning({
-          siteId: gameLinksTable.siteId,
-          gameId: gameLinksTable.gameId,
-          url: gameLinksTable.url,
-        });
-      gamesWithLinks = newGameLinks.map((game) => {
-        const gameData = missingGamesData.find(
-          (missing) => missing.id === game.gameId,
-        );
-        return {
-          ...game,
-          homeTeam: gameData?.homeTeam ?? "Invalid team",
-          awayTeam: gameData?.awayTeam ?? "Invalid team",
-        };
-      });
-
-      this.logger.log("✅ Links for today's games are set");
-    }
-
-    const promises: Promise<void>[] = [];
-    for (const game of gamesWithLinks) {
-      const data = await this.vk.hgetall(getGameKey(game.gameId, Platform.LV));
-      if (!data.length) {
-        promises.push(this.processGame(game));
-      }
-    }
-
-    // Check if we get
-    if (promises.length) {
-      await Promise.all(promises);
-    }
+  ) {
+    super(db, vk, queue);
+    this.queue.add(JOBS.GET_GAMES_LINKS_JOB, { bookmaker: this.bookmaker });
   }
-
-  private async getTodaysGamesLinks() {
+  protected async getTodaysGamesLinks() {
     const browser = await this.browserProvider.getBrowser();
     const page = await browser.newPage();
     await page.setViewport({ width: 520, height: 5000 });
@@ -224,23 +94,18 @@ export class LvbetService implements OnModuleInit {
     });
   }
 
-  private async processGame(game: GameWithLink) {
-    this.logger.log(`Getting bets for ${game.homeTeam} vs ${game.awayTeam}`);
-    const data = await this.getGamePlayersStats(game.url);
-    this.logger.log(`Processing data for ${game.homeTeam} vs ${game.awayTeam}`);
-    await this.processGameData(game.gameId, data);
-    this.logger.log(
-      `✅ Done processing data for ${game.homeTeam} vs ${game.awayTeam}`,
-    );
-  }
-
-  private async getGamePlayersStats(url: string) {
+  protected async getGameOdds(url: string) {
     const browser = await this.browserProvider.getBrowser();
     const page = await browser.newPage();
     await page.setViewport({ width: 1200, height: 1000 });
     await page.goto(url);
     // Wait for categories to load
-    await page.waitForSelector("app-ss-markets");
+    try {
+      await page.waitForSelector("app-ss-markets", { timeout: 5000 });
+    } catch {
+      this.logger.warn(`Bets for this game are not available: ${url}`);
+      return [];
+    }
     const categories = await page.$$("app-ss-markets");
     const data: CardData[] = [];
     for (const cat of categories) {
@@ -274,7 +139,7 @@ export class LvbetService implements OnModuleInit {
             return acc;
           }
           const threshold = parts.at(0);
-          let oddsWithParenthesis = parts.at(-1);
+          const oddsWithParenthesis = parts.at(-1);
 
           if (!threshold || typeof oddsWithParenthesis === "undefined") {
             this.logger.warn(
@@ -283,13 +148,17 @@ export class LvbetService implements OnModuleInit {
             return acc;
           }
 
-          oddsWithParenthesis = oddsWithParenthesis.slice(1, -1);
+          const oddsWithoutParenthesis = oddsWithParenthesis.slice(1, -1);
 
-          acc[this.parseThreshold(threshold)] = oddsWithParenthesis;
+          acc[threshold] = oddsWithoutParenthesis;
           return acc;
         }, {});
-        odds[this.parseThreshold(currentThreshold)] = currentOdd.trim();
-        categoryData.push({ playerName: name, odds });
+        odds[currentThreshold] = currentOdd.trim();
+        const oddsArr = Object.entries(odds).map(([threshold, value]) => ({
+          threshold,
+          value,
+        }));
+        categoryData.push({ label: name, odds: oddsArr });
       }
       data.push({ title: catTitle, data: categoryData });
     }
@@ -309,7 +178,7 @@ export class LvbetService implements OnModuleInit {
     return `over ${Number(parts[0]) - 0.5}`;
   }
 
-  private async processGameData(gameId: string, data: CardData[]) {
+  protected async processGameOdds(gameId: string, data: CardData[]) {
     type PlayersData = Record<string, Partial<Record<BetType, Odds[]>>>;
 
     const playersData: PlayersData = {};
@@ -317,14 +186,15 @@ export class LvbetService implements OnModuleInit {
     for (const category of data.filter((en) => !en.title.includes("+"))) {
       const betType = this.getBetType(category.title);
       for (const entry of category.data) {
-        const player = entry.playerName.toLowerCase();
+        const player = entry.label.toLowerCase();
         if (!player) {
           playersData[player] = {};
         }
 
         const hashData: Record<string, GlideString> = {};
-        for (const [threshold, value] of Object.entries(entry.odds)) {
-          hashData[`${player}:${betType}:${threshold}`] = value;
+        for (const odd of entry.odds) {
+          const threshold = this.parseThreshold(odd.threshold);
+          hashData[`${player}:${betType}:${threshold}`] = odd.value;
         }
         await this.vk.hsetex(getGameKey(gameId, Platform.LV), hashData, {
           //expiry: { type: TimeUnit.Seconds, count: 3000 },
@@ -348,7 +218,6 @@ export class LvbetService implements OnModuleInit {
       case "rzuty z gry za 3 pkt trafione (przynajmniej)":
         return "threes";
     }
-    console.log(categoryTitle);
     throw new Error("Invalid title");
   }
 }

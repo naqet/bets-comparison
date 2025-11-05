@@ -1,22 +1,23 @@
 import { Module } from "@nestjs/common";
-import { AppService } from "./app.service";
-import { ValkeyModule } from "./valkey/valkey.module";
-import { DbModule } from "./db/db.module";
-import { SportsBlazeModule } from "./sports-blaze/sports-blaze.module";
-import { SportsBlazeService } from "./sports-blaze/sports-blaze.service";
+import { ValkeyModule } from "./infra/valkey/valkey.module";
+import { DbModule } from "./infra/db/db.module";
+import { SportsBlazeModule } from "./domains/sports-blaze/sports-blaze.module";
 import { ConfigModule } from "@nestjs/config";
-import { StsModule } from "./sts/sts.module";
-import { LvbetModule } from "./lvbet/lvbet.module";
+import { BullModule } from "@nestjs/bullmq";
+import { QueueModule } from "./infra/queue/queue.module";
+import { BrowserModule } from "./infra/browser/browser.module";
+import { ScheduleModule } from "@nestjs/schedule";
 
 @Module({
   imports: [
     ConfigModule.forRoot(),
+    BullModule.forRoot({ connection: { host: "localhost", port: 6379 } }),
+    ScheduleModule.forRoot(),
     ValkeyModule,
     DbModule,
     SportsBlazeModule,
-    StsModule,
-    LvbetModule,
+    BrowserModule,
+    QueueModule,
   ],
-  providers: [AppService, SportsBlazeService],
 })
 export class AppModule {}

@@ -35,7 +35,7 @@ export const Platform = {
 export type TPlatform = (typeof Platform)[keyof typeof Platform];
 
 export type GameWithLink = {
-  gameId: string;
+  id: string;
   url: string;
   siteId: string;
   homeTeam: string;
