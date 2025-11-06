@@ -22,7 +22,7 @@ export class StsService extends Bookmaker {
     private readonly browserProvider: BrowserProvider,
   ) {
     super(db, vk, queue);
-    this.queue.add(JOBS.GET_GAMES_LINKS_JOB, { bookmaker: this.bookmaker });
+    //this.queue.add(JOBS.GET_GAMES_LINKS_JOB, { bookmaker: this.bookmaker });
   }
 
   protected async getTodaysGamesLinks() {

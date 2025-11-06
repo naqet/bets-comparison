@@ -1,20 +1,18 @@
 import { gamesTable, sql, type DbClient } from "@comparison/database";
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { type ConfigType } from "@nestjs/config";
+import sportsBlazeConfig from "src/config/sports-blaze.config";
 import { DB_CLIENT } from "src/infra/db/db.module";
 
 @Injectable()
 export class SportsBlazeService {
   private readonly logger = new Logger(SportsBlazeService.name);
-  private readonly apiKey: string;
 
-  constructor(@Inject(DB_CLIENT) private readonly db: DbClient) {
-    const apiKey = process.env.SPORTS_BLAZE_KEY;
-
-    if (!apiKey) {
-      throw new Error("SPORTS_BLAZE_KEY not found in environment variables");
-    }
-    this.apiKey = apiKey;
-  }
+  constructor(
+    @Inject(sportsBlazeConfig.KEY)
+    private readonly config: ConfigType<typeof sportsBlazeConfig>,
+    @Inject(DB_CLIENT) private readonly db: DbClient,
+  ) {}
 
   async handleTodaysGames() {
     this.logger.log("Checking if today's games are in DB...");
@@ -49,7 +47,7 @@ export class SportsBlazeService {
     this.logger.log("Fetching today's games with SportsBlaze API...");
     const now = new Date().toLocaleDateString("en-CA");
     const res = await fetch(
-      `https://api.sportsblaze.com/nba/v1/schedule/daily/${now}.json?key=${this.apiKey}`,
+      `https://api.sportsblaze.com/nba/v1/schedule/daily/${now}.json?key=${this.config.apiKey}`,
     );
 
     type Response = {

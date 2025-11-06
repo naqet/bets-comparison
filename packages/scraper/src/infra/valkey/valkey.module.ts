@@ -1,5 +1,7 @@
 import { Global, Module } from "@nestjs/common";
-import { GlideClient, GlideClientConfiguration } from "@valkey/valkey-glide";
+import { type ConfigType } from "@nestjs/config";
+import { GlideClient } from "@valkey/valkey-glide";
+import valkeyConfig from "src/config/valkey.config";
 
 export const VALKEY_CLIENT = "VALKEY_CLIENT";
 
@@ -8,17 +10,8 @@ export const VALKEY_CLIENT = "VALKEY_CLIENT";
   providers: [
     {
       provide: VALKEY_CLIENT,
-      useFactory: async () => {
-        const config: GlideClientConfiguration = {
-          addresses: [
-            {
-              host: "localhost",
-              port: 6379,
-            },
-          ],
-          requestTimeout: 5000,
-        };
-
+      inject: [valkeyConfig.KEY],
+      useFactory: async (config: ConfigType<typeof valkeyConfig>) => {
         const client = await GlideClient.createClient(config);
         return client;
       },
